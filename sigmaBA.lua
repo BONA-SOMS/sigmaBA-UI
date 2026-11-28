@@ -1,5 +1,6 @@
+
 --==============================================================
--- sigmaBA UI v1.0
+-- sigmaBA UI v1.1
 -- Original Roblox UI Library
 -- Custom Roblox Style | Mobile + PC
 --==============================================================
@@ -122,7 +123,7 @@ function sigmaBA:CreateWindow(options)
     Stroke(main, Theme.Border)
 
     Create("UISizeConstraint", {
-        MinSize = Vector2.new(300, 300),
+        MinSize = Vector2.new(260, 260),
         MaxSize = Vector2.new(560, 430)
     }, main)
 
@@ -187,9 +188,24 @@ function sigmaBA:CreateWindow(options)
         BackgroundTransparency = 1
     }, main)
 
+    -- Responsive mobile / PC sidebar
+    local function GetSidebarWidth()
+        local camera = workspace.CurrentCamera
+        local viewport = camera and camera.ViewportSize
+            or Vector2.new(800, 600)
+
+        if viewport.X < 600 then
+            return 88
+        end
+
+        return 125
+    end
+
+    local sidebarWidth = GetSidebarWidth()
+
     local sidebar = Create("ScrollingFrame", {
         Name = "Sidebar",
-        Size = UDim2.new(0, 125, 1, 0),
+        Size = UDim2.new(0, sidebarWidth, 1, 0),
         BackgroundColor3 = Theme.Panel,
         BorderSizePixel = 0,
         ScrollBarThickness = 2,
@@ -211,10 +227,52 @@ function sigmaBA:CreateWindow(options)
 
     local content = Create("Frame", {
         Name = "Content",
-        Position = UDim2.new(0, 125, 0, 0),
-        Size = UDim2.new(1, -125, 1, 0),
+        Position = UDim2.new(0, sidebarWidth, 0, 0),
+        Size = UDim2.new(1, -sidebarWidth, 1, 0),
         BackgroundTransparency = 1
     }, body)
+
+    local function UpdateResponsiveLayout()
+        sidebarWidth = GetSidebarWidth()
+
+        sidebar.Size = UDim2.new(0, sidebarWidth, 1, 0)
+        content.Position = UDim2.new(0, sidebarWidth, 0, 0)
+        content.Size = UDim2.new(1, -sidebarWidth, 1, 0)
+
+        for _, tab in ipairs(Window.Tabs) do
+            if tab.Button then
+                tab.Button.TextSize = sidebarWidth == 88 and 10 or 12
+            end
+        end
+    end
+
+    local camera = workspace.CurrentCamera
+    local viewportConnection
+
+    local function ConnectViewport()
+        if viewportConnection then
+            viewportConnection:Disconnect()
+            viewportConnection = nil
+        end
+
+        camera = workspace.CurrentCamera
+
+        if camera then
+            viewportConnection =
+                camera:GetPropertyChangedSignal("ViewportSize"):Connect(
+                    UpdateResponsiveLayout
+                )
+        end
+
+        UpdateResponsiveLayout()
+    end
+
+    local cameraConnection =
+        workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(
+            ConnectViewport
+        )
+
+    ConnectViewport()
 
     -- Window dragging
     local dragging = false
@@ -352,7 +410,8 @@ function sigmaBA:CreateWindow(options)
             BackgroundColor3 = Theme.Panel2,
             Text = tabName,
             TextColor3 = Theme.Muted,
-            TextSize = 12,
+            TextSize = sidebarWidth == 88 and 10 or 12,
+            TextWrapped = true,
             Font = Enum.Font.GothamSemibold,
             AutoButtonColor = false
         }, sidebar)
@@ -706,6 +765,14 @@ function sigmaBA:CreateWindow(options)
 
         moveConnection:Disconnect()
         floatingMoveConnection:Disconnect()
+
+        if viewportConnection then
+            viewportConnection:Disconnect()
+        end
+
+        if cameraConnection then
+            cameraConnection:Disconnect()
+        end
 
         gui:Destroy()
     end
